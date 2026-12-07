@@ -1,4 +1,4 @@
-use crate::types::{CohortSpec, DateRange, Dimension, FilterExpression, Metric, Pivot};
+use crate::types::{CohortSpec, Comparison, DateRange, Dimension, FilterExpression, Metric, Pivot};
 use serde::{Deserialize, Serialize};
 
 /// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runPivotReport>
@@ -22,4 +22,6 @@ pub struct RunPivotReportRequest {
     pub keep_empty_rows: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub return_property_quota: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comparisons: Option<Vec<Comparison>>,
 }

@@ -2,9 +2,9 @@ use crate::run_pivot_reports::RunPivotReportRequest;
 use crate::types::RunPivotReportResponse;
 use serde::{Deserialize, Serialize};
 
-#[derive(Default, Debug, Serialize, Deserialize)]
-pub(crate) struct BatchRunPivotReportsRequestBody {
-    pub requests: Vec<RunPivotReportRequest>,
+#[derive(Debug, Serialize)]
+pub(crate) struct BatchRunPivotReportsRequestBody<'a> {
+    pub requests: &'a [RunPivotReportRequest],
 }
 
 /// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunPivotReports>

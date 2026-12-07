@@ -51,6 +51,34 @@ pub struct CohortReportSettings {
     pub accumulate: Option<bool>,
 }
 
+/// A comparison: a saved one (`comparisons/1234`) or a dimension filter. Each
+/// comparison produces separate rows in the response, identified by `name`
+/// (or by the saved comparison's display name when `name` is not set).
+///
+/// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/Comparison>
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Comparison {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dimension_filter: Option<FilterExpression>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<String>,
+}
+
+/// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/getMetadata#ComparisonMetadata>
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ComparisonMetadata {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ui_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
 /// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/DateRange>
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -190,6 +218,8 @@ pub struct Filter {
     pub numeric_filter: Option<NumericFilter>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub between_filter: Option<BetweenFilter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub empty_filter: Option<EmptyFilter>,
 }
 
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
@@ -252,6 +282,12 @@ pub struct NumericValue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub double_value: Option<f64>,
 }
+
+/// Matches an empty value (`""` or `(not set)`); it has no fields.
+///
+/// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/FilterExpression#EmptyFilter>
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+pub struct EmptyFilter {}
 
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -459,6 +495,8 @@ pub struct PropertyQuota {
     pub server_errors_per_project_per_hour: Option<QuotaStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub potentially_thresholded_requests_per_hour: Option<QuotaStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens_per_project_per_hour: Option<QuotaStatus>,
 }
 
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
@@ -486,6 +524,48 @@ pub struct ResponseMetaData {
     pub empty_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subject_to_thresholding: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sampling_metadatas: Option<Vec<SamplingMetadata>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_truncation_reasons: Option<Vec<DataTruncationReason>>,
+}
+
+/// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData#SamplingMetadata>
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SamplingMetadata {
+    /// An int64 sent as a string.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub samples_read_count: Option<String>,
+    /// An int64 sent as a string.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sampling_space_size: Option<String>,
+}
+
+/// Why some of the report's data is cut off.
+///
+/// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData#DataTruncationReason>
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DataTruncationReason {
+    /// `DATA_TRUNCATION_TYPE_…`, kept as a string so new values do not break parsing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_truncation_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_truncation_message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_truncation_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_truncation_date_ranges: Option<Vec<DataTruncationDateRange>>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DataTruncationDateRange {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
 }
 
 #[derive(Default, Debug, Serialize, Deserialize, Clone)]
