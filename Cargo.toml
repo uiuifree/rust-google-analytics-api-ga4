@@ -2,6 +2,7 @@
 name = "google-analytics-api-ga4"
 version = "0.3.1"
 edition = "2021"
+rust-version = "1.88"
 
 authors = ["uiuifree"]
 description = "Async Rust client for the Google Analytics 4 (GA4) Data API v1beta: runReport, realtime reports, pivot reports, and metadata"

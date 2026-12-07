@@ -19,15 +19,19 @@ from a Rust backend.
 
 | GA4 Data API method | Rust function | Description |
 |---|---|---|
-| [`runReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) | `AnalyticsDataApi::run_report` | Core report of dimensions and metrics (sessions, pageviews, events, …) |
-| [`batchRunReports`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunReports) | `AnalyticsDataApi::batch_run_reports` | Up to 5 reports in a single HTTP request |
-| [`runPivotReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runPivotReport) | `AnalyticsDataApi::run_pivot_report` | Pivot-table style reports |
-| [`batchRunPivotReports`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunPivotReports) | `AnalyticsDataApi::batch_run_pivot_reports` | Multiple pivot reports in one request |
-| [`runRealtimeReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport) | `AnalyticsDataApi::run_realtime_report` | Realtime active users for the last 30 minutes |
-| [`checkCompatibility`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/checkCompatibility) | `AnalyticsDataApi::check_compatibility` | Check which dimensions/metrics can be combined |
-| [`getMetadata`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/getMetadata) | `AnalyticsDataApi::get_metadata` | List all available dimensions and metrics, including custom ones |
+| [`runReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) | `api.run_report` / `api.run_report_raw` | Core report of dimensions and metrics (sessions, pageviews, events, …); `_raw` returns Google's JSON as a `serde_json::Value` |
+| [`batchRunReports`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunReports) | `api.batch_run_reports` | Up to 5 reports in a single HTTP request |
+| [`runPivotReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runPivotReport) | `api.run_pivot_report` | Pivot-table style reports |
+| [`batchRunPivotReports`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunPivotReports) | `api.batch_run_pivot_reports` | Multiple pivot reports in one request |
+| [`runRealtimeReport`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport) | `api.run_realtime_report` | Realtime active users for the last 30 minutes |
+| [`checkCompatibility`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/checkCompatibility) | `api.check_compatibility` | Check which dimensions/metrics can be combined |
+| [`getMetadata`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/getMetadata) | `api.get_metadata` | List all available dimensions and metrics, including custom ones |
 
-- **Async / await** — built on `reqwest` + `tokio`, with a shared connection pool
+`api` is an [`AnalyticsDataApi`](#the-client).
+
+- **Async / await** — built on `reqwest` + `tokio`
+- **One reusable client** — bring your own `reqwest::Client` (proxy, timeout) and point it at a mock server in tests
+- **Raw JSON for reports** — `run_report_raw` returns the response as Google sent it, so no field is lost
 - **Strongly typed** — request and response structs mirror the official GA4 REST schema (`FilterExpression`, `OrderBy`, `CohortSpec`, `Pivot`, …)
 - **Filter support** — string / in-list / numeric / between filters with `andGroup`, `orGroup`, `notExpression`
 - **Proper error handling** — `GoogleApiError` implements `std::error::Error`, distinguishing network errors, non-2xx API responses, and JSON parse failures
@@ -37,7 +41,35 @@ from a Rust backend.
 
 ```toml
 [dependencies]
-google-analytics-api-ga4 = "0.3"
+google-analytics-api-ga4 = "0.4"
+```
+
+Minimum supported Rust version: 1.88 (required by `reqwest` 0.13 and its dependencies).
+
+## The client
+
+`AnalyticsDataApi` holds one HTTP client that every call reuses. Create it once and
+share it (it is cheap to clone). Tokens are not stored in it; pass one to each call.
+
+```rust
+use google_analytics_api_ga4::AnalyticsDataApi;
+use std::time::Duration;
+
+fn clients() -> Result<Vec<AnalyticsDataApi>, Box<dyn std::error::Error>> {
+    // Google's endpoint; requests time out after 120 seconds
+    let default = AnalyticsDataApi::new();
+
+    // Your own reqwest client (proxy, timeout, ...). The 120 second default no longer applies.
+    let client = google_analytics_api_ga4::reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()?;
+    let custom = AnalyticsDataApi::new().with_client(client);
+
+    // Point it at a mock server in tests (default https://analyticsdata.googleapis.com/v1beta)
+    let mock = AnalyticsDataApi::new().with_base_url("http://127.0.0.1:8080/v1beta");
+
+    Ok(vec![default, custom, mock])
+}
 ```
 
 ## Quick start
@@ -107,9 +139,8 @@ async fn example(token: &str) {
         ..RunReportRequest::default()
     };
 
-    let response = AnalyticsDataApi::run_report(token, property_id, request)
-        .await
-        .unwrap();
+    let api = AnalyticsDataApi::new();
+    let response = api.run_report(token, property_id, &request).await.unwrap();
     for row in response.rows.unwrap_or_default() {
         println!("{:?} {:?}", row.dimension_values, row.metric_values);
     }
@@ -132,7 +163,9 @@ async fn example(token: &str) {
         ..RunRealtimeReportRequest::default()
     };
 
-    let response = AnalyticsDataApi::run_realtime_report(token, property_id, request)
+    let api = AnalyticsDataApi::new();
+    let response = api
+        .run_realtime_report(token, property_id, &request)
         .await
         .unwrap();
     println!("{:?}", response.rows);
@@ -145,12 +178,27 @@ async fn example(token: &str) {
 use google_analytics_api_ga4::AnalyticsDataApi;
 
 async fn example(token: &str) {
-    let metadata = AnalyticsDataApi::get_metadata(token, "123456789")
-        .await
-        .unwrap();
+    let api = AnalyticsDataApi::new();
+    let metadata = api.get_metadata(token, "123456789").await.unwrap();
     for dimension in metadata.dimensions.unwrap_or_default() {
         println!("{:?}: {:?}", dimension.api_name, dimension.ui_name);
     }
+}
+```
+
+### 5. Keep every field (`run_report_raw`)
+
+`run_report_raw` sends the same request as `run_report` and returns the response as a
+`serde_json::Value`, including fields this crate has no type for yet. Use it when you
+store the answers as they are.
+
+```rust
+use google_analytics_api_ga4::{AnalyticsDataApi, RunReportRequest};
+
+async fn example(token: &str, request: &RunReportRequest) {
+    let api = AnalyticsDataApi::new();
+    let response = api.run_report_raw(token, "123456789", request).await.unwrap();
+    println!("{}", response["rowCount"]);
 }
 ```
 
@@ -188,7 +236,7 @@ Any from the official
 [API schema](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema)
 (e.g. `sessions`, `activeUsers`, `screenPageViews`, `eventCount`, `country`,
 `fullPageUrl`, `eventName`), plus your custom definitions. Use
-`AnalyticsDataApi::get_metadata` to list everything available on your property,
+`api.get_metadata` to list everything available on your property,
 and `check_compatibility` to verify combinations.
 
 **Q. Is the Data API quota handled?**
@@ -221,6 +269,18 @@ cargo test -- --ignored
 - [Google Analytics Data API v1beta reference](https://developers.google.com/analytics/devguides/reporting/data/v1/rest)
 - [GA4 dimensions & metrics schema](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema)
 - [Realtime API schema](https://developers.google.com/analytics/devguides/reporting/data/v1/realtime-api-schema)
+
+## Upgrading from 0.3
+
+0.4 turns `AnalyticsDataApi` into a client and is not backward compatible.
+
+| 0.3 | 0.4 |
+|---|---|
+| `AnalyticsDataApi::run_report(token, property, request)` | `let api = AnalyticsDataApi::new();` then `api.run_report(token, property, &request)` (the same for every method) |
+| Requests passed by value | Passed by reference: `&request`; the batch methods take a slice (`&[RunReportRequest]`) |
+| — | `api.run_report_raw(token, property, &request)` returns the response as `serde_json::Value` |
+| No client timeout, one shared `reqwest::Client` | 120 seconds by default; `with_client` uses your client and its timeout; `with_base_url` points at another server |
+| — | New fields: `comparisons` on `RunReportRequest` / `RunPivotReportRequest` / `GetMetadataResponse`, `Filter::empty_filter`, `ResponseMetaData::sampling_metadatas` / `data_truncation_reasons`, `PropertyQuota::tokens_per_project_per_hour`. Struct literals that list every field need `..Default::default()` |
 
 ## Breaking changes in 0.3.0
 

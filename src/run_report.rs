@@ -1,5 +1,6 @@
 use crate::types::{
-    CohortSpec, DateRange, Dimension, FilterExpression, Metric, MetricAggregation, OrderBy,
+    CohortSpec, Comparison, DateRange, Dimension, FilterExpression, Metric, MetricAggregation,
+    OrderBy,
 };
 use serde::{Deserialize, Serialize};
 
@@ -31,4 +32,6 @@ pub struct RunReportRequest {
     pub keep_empty_rows: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub return_property_quota: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comparisons: Option<Vec<Comparison>>,
 }

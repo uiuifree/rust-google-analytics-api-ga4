@@ -2,9 +2,9 @@ use crate::types::RunReportResponse;
 use crate::RunReportRequest;
 use serde::{Deserialize, Serialize};
 
-#[derive(Default, Debug, Serialize, Deserialize)]
-pub(crate) struct BatchRunReportsRequestBody {
-    pub requests: Vec<RunReportRequest>,
+#[derive(Debug, Serialize)]
+pub(crate) struct BatchRunReportsRequestBody<'a> {
+    pub requests: &'a [RunReportRequest],
 }
 
 /// <https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/batchRunReports>

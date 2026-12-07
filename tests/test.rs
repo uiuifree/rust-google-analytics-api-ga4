@@ -32,7 +32,9 @@ async fn test_run_realtime_report() {
         ..RunRealtimeReportRequest::default()
     };
 
-    let run_report = AnalyticsDataApi::run_realtime_report(&token, property_id, request).await;
+    let run_report = AnalyticsDataApi::new()
+        .run_realtime_report(&token, property_id, &request)
+        .await;
     assert!(run_report.is_ok(), "{}", run_report.err().unwrap());
     let run_report = run_report.unwrap();
     let metric_headers = run_report.metric_headers.unwrap_or_default();
@@ -98,7 +100,9 @@ async fn test_run_report() {
         ..RunReportRequest::default()
     };
 
-    let run_report = AnalyticsDataApi::run_report(&token, property_id, request).await;
+    let run_report = AnalyticsDataApi::new()
+        .run_report(&token, property_id, &request)
+        .await;
     assert!(run_report.is_ok(), "{}", run_report.err().unwrap());
     let run_report = run_report.unwrap();
     let metric_headers = run_report.metric_headers.unwrap_or_default();
